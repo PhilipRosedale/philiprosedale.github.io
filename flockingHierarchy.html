@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hierarchical Flocking</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #000;
+    color: #e8e8ec;
+    font-family: Inter, Arial, Helvetica, sans-serif;
+  }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+  .panel {
+    position: absolute;
+    background: rgba(16, 18, 24, 0.82);
+    border: 1px solid #2c2e38;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 12px;
+    line-height: 1.45;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    user-select: none;
+  }
+  #info { top: 12px; left: 12px; max-width: 320px; }
+  #info h2 { margin: 0 0 6px 0; font-size: 15px; font-weight: 600; }
+  #info .hint { color: #9aa; }
+  #info .stat { font-family: ui-monospace, Menlo, Consolas, monospace; color: #cfd8ff; }
+  #error { color: #ffb4a8; white-space: pre-wrap; margin-top: 8px; }
+
+  #sliders { top: 12px; right: 12px; width: 260px; max-height: calc(100vh - 24px); overflow: auto; }
+  #sliders h3 { margin: 0 0 8px 0; font-size: 12px; font-weight: 600; color: #cfd; }
+  .slider-row { display: flex; align-items: center; gap: 8px; margin: 7px 0; }
+  .slider-row label { flex: 0 0 88px; color: #aab; }
+  .slider-row input[type=range] { flex: 1; min-width: 0; }
+  .slider-row .v {
+    flex: 0 0 58px; width: 58px; min-width: 0; box-sizing: border-box;
+    text-align: right; background: #111218; color: #cfd8ff;
+    border: 1px solid #3a3a44; border-radius: 3px; padding: 2px 3px;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+  }
+  #sliders button {
+    margin-top: 8px;
+    margin-right: 6px;
+    background: #1c1c22;
+    color: #e8e8ec;
+    border: 1px solid #3a3a44;
+    padding: 6px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    font-family: inherit;
+  }
+  #sliders button:hover { background: #2a2a32; border-color: #5a5a66; }
+  body.fullscreen-mode .panel { display: none; }
+  body.fullscreen-mode canvas { cursor: none; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="info" class="panel">
+  <h2>Hierarchical Flocking</h2>
+  <div>Every bird responds to the whole flock. Nearby birds remain detailed while increasingly distant regions are summarized by a GPU hierarchy.</div>
+  <div class="hint" style="margin-top:6px;">Drag to orbit · scroll to zoom</div>
+  <div style="margin-top:8px;">
+    <span class="stat" id="fps">fps —</span> ·
+    <span class="stat" id="count-readout">birds —</span> ·
+    <span class="stat" id="coverage-readout">coverage —</span>
+  </div>
+  <div id="error"></div>
+</div>
+<div id="sliders" class="panel">
+  <h3>Controls</h3>
+  <div class="slider-row">
+    <label for="s-count">Birds</label>
+    <input type="range" id="s-count" min="50" max="100000" step="50" value="7750">
+    <input type="number" class="v" id="v-count" min="50" max="100000" step="50" value="7750">
+  </div>
+  <div class="slider-row">
+    <label for="s-sep">Separation</label>
+    <input type="range" id="s-sep" min="0" max="30" step="0.01" value="6.88">
+    <input type="number" class="v" id="v-sep" min="0" max="30" step="0.01" value="6.88">
+  </div>
+  <div class="slider-row">
+    <label for="s-sep-dist">Sep distance</label>
+    <input type="range" id="s-sep-dist" min="0" max="10" step="0.01" value="3.26">
+    <input type="number" class="v" id="v-sep-dist" min="0" max="10" step="0.01" value="3.26">
+  </div>
+  <div class="slider-row">
+    <label for="s-ali">Alignment</label>
+    <input type="range" id="s-ali" min="0" max="3" step="0.01" value="1.45">
+    <input type="number" class="v" id="v-ali" min="0" max="3" step="0.01" value="1.45">
+  </div>
+  <div class="slider-row">
+    <label for="s-coh">Cohesion</label>
+    <input type="range" id="s-coh" min="0" max="3" step="0.01" value="0.65">
+    <input type="number" class="v" id="v-coh" min="0" max="3" step="0.01" value="0.65">
+  </div>
+  <div class="slider-row">
+    <label for="s-k">Neighbors</label>
+    <input type="range" id="s-k" min="1" max="32" step="1" value="16">
+    <input type="number" class="v" id="v-k" min="1" max="32" step="1" value="16">
+  </div>
+  <div class="slider-row">
+    <label for="s-size">Size</label>
+    <input type="range" id="s-size" min="0.05" max="2" step="0.01" value="0.25">
+    <input type="number" class="v" id="v-size" min="0.05" max="2" step="0.01" value="0.25">
+  </div>
+  <div class="slider-row">
+    <label for="s-drag">Drag</label>
+    <input type="range" id="s-drag" min="0" max="0.1" step="0.001" value="0.011">
+    <input type="number" class="v" id="v-drag" min="0" max="0.1" step="0.001" value="0.011">
+  </div>
+  <div class="slider-row">
+    <label for="s-min-vel">Min velocity</label>
+    <input type="range" id="s-min-vel" min="0" max="20" step="0.1" value="6">
+    <input type="number" class="v" id="v-min-vel" min="0" max="20" step="0.1" value="6.0">
+  </div>
+  <div class="slider-row">
+    <label for="s-turn-response">Turn response</label>
+    <input type="range" id="s-turn-response" min="0" max="24" step="0.05" value="9.90">
+    <input type="number" class="v" id="v-turn-response" min="0" max="24" step="0.05" value="9.90">
+  </div>
+  <div class="slider-row">
+    <label for="s-turn-coupling">Turn coupling</label>
+    <input type="range" id="s-turn-coupling" min="0" max="24" step="0.05" value="10.20">
+    <input type="number" class="v" id="v-turn-coupling" min="0" max="24" step="0.05" value="10.20">
+  </div>
+  <div class="slider-row">
+    <label for="s-hierarchy">Hierarchy</label>
+    <input type="range" id="s-hierarchy" min="0" max="3" step="0.01" value="1.00">
+    <input type="number" class="v" id="v-hierarchy" min="0" max="3" step="0.01" value="1.00">
+  </div>
+  <div class="slider-row">
+    <label for="s-falloff-scale">Falloff scale</label>
+    <input type="range" id="s-falloff-scale" min="1" max="100" step="0.5" value="30">
+    <input type="number" class="v" id="v-falloff-scale" min="1" max="100" step="0.5" value="30.0">
+  </div>
+  <div class="slider-row">
+    <label for="s-falloff-power">Falloff power</label>
+    <input type="range" id="s-falloff-power" min="0" max="4" step="0.05" value="1.50">
+    <input type="number" class="v" id="v-falloff-power" min="0" max="4" step="0.05" value="1.50">
+  </div>
+  <button id="btn-pause" type="button">Pause</button>
+  <button id="btn-reset" type="button">Reset</button>
+  <button id="btn-mode" type="button">Mode: hierarchy</button>
+  <button id="btn-box" type="button">Hide box</button>
+  <button id="btn-fullscreen" type="button">Fullscreen</button>
+</div>
+
+<script>
+/*
+ * Hierarchical Flocking
+ * ---------------------
+ * Exact nearby separation plus all-flock cohesion, alignment, and angular
+ * coupling through a fixed-depth 3D hierarchy.
+ *
+ * Neighbor search is a uniform grid, not an all-pairs loop. It expands in
+ * concentric cell shells until the K nearest birds are provably known.
+ * Birds inside a cell are listed with a counting sort (atomic histogram,
+ * exclusive prefix sum, scatter).
+ */
+
+const BOX_HALF = 40;
+const CELL_SIZE = 9; // spatial-index cell edge; topological search expands across cells
+const GRID = Math.ceil((BOX_HALF * 2) / CELL_SIZE);
+const NUM_CELLS = GRID * GRID * GRID;
+const MAX_BIRDS = 100000;
+const MAX_K = 32;
+const HIER_DIM = 64;
+const HIER_LEAF_NODES = HIER_DIM * HIER_DIM * HIER_DIM;
+const HIER_TOTAL_NODES = 299593;
+const HIER_NODE_BYTES = 40;
+const INITIAL_MIN_SPEED = 6;
+const INITIAL_MAX_SPEED = 12;
+const COLOR_SPEED = 12;
+const BIRD_FLOATS = 12; // pos.xyz/flap, vel.xyz/bank, angular turn.xyz/pad
+
+const canvas = document.getElementById('view');
+const errorEl = document.getElementById('error');
+const fpsEl = document.getElementById('fps');
+const countEl = document.getElementById('count-readout');
+const coverageEl = document.getElementById('coverage-readout');
+
+const ui = {
+  count: document.getElementById('s-count'),
+  sep: document.getElementById('s-sep'),
+  sepDist: document.getElementById('s-sep-dist'),
+  ali: document.getElementById('s-ali'),
+  coh: document.getElementById('s-coh'),
+  k: document.getElementById('s-k'),
+  size: document.getElementById('s-size'),
+  drag: document.getElementById('s-drag'),
+  minVel: document.getElementById('s-min-vel'),
+  turnResponse: document.getElementById('s-turn-response'),
+  turnCoupling: document.getElementById('s-turn-coupling'),
+  hierarchy: document.getElementById('s-hierarchy'),
+  falloffScale: document.getElementById('s-falloff-scale'),
+  falloffPower: document.getElementById('s-falloff-power'),
+};
+const readouts = {
+  count: document.getElementById('v-count'),
+  sep: document.getElementById('v-sep'),
+  sepDist: document.getElementById('v-sep-dist'),
+  ali: document.getElementById('v-ali'),
+  coh: document.getElementById('v-coh'),
+  k: document.getElementById('v-k'),
+  size: document.getElementById('v-size'),
+  drag: document.getElementById('v-drag'),
+  minVel: document.getElementById('v-min-vel'),
+  turnResponse: document.getElementById('v-turn-response'),
+  turnCoupling: document.getElementById('v-turn-coupling'),
+  hierarchy: document.getElementById('v-hierarchy'),
+  falloffScale: document.getElementById('v-falloff-scale'),
+  falloffPower: document.getElementById('v-falloff-power'),
+};
+
+let birdCount = 7750;
+let separation = 6.88;
+let separationDistance = 3.26;
+let alignment = 1.45;
+let cohesion = 0.65;
+let neighbors = 16;
+let birdSize = 0.25;
+let drag = 0.011;
+let minVelocity = 6;
+let turnResponse = 9.9;
+let turnCoupling = 10.2;
+let hierarchyStrength = 1;
+let falloffScale = 30;
+let falloffPower = 1.5;
+let paused = false;
+let hierarchyMode = true;
+let showBox = true;
+let fullscreenMode = false;
+
+let yaw = 0.55;
+let pitch = 0.42;
+let distance = 118;
+
+function showError(message) {
+  errorEl.textContent = message;
+  console.error(message);
+}
+
+function randomBirds() {
+  const data = new Float32Array(MAX_BIRDS * BIRD_FLOATS);
+  const span = (BOX_HALF - 6) * 2;
+  for (let i = 0; i < MAX_BIRDS; i++) {
+    const o = i * BIRD_FLOATS;
+    data[o + 0] = (Math.random() - 0.5) * span;
+    data[o + 1] = (Math.random() - 0.5) * span;
+    data[o + 2] = (Math.random() - 0.5) * span;
+    let x = Math.random() * 2 - 1;
+    let y = Math.random() * 2 - 1;
+    let z = Math.random() * 2 - 1;
+    const len = Math.hypot(x, y, z) || 1;
+    const speed = INITIAL_MIN_SPEED + Math.random() * (INITIAL_MAX_SPEED - INITIAL_MIN_SPEED);
+    data[o + 4] = x / len * speed;
+    data[o + 5] = y / len * speed;
+    data[o + 6] = z / len * speed;
+    data[o + 7] = 0;
+  }
+  return data;
+}
+
+function perspective(fovY, aspect, near, far) {
+  const f = 1 / Math.tan(fovY / 2);
+  const nf = 1 / (near - far);
+  const m = new Float32Array(16);
+  m[0] = f / aspect;
+  m[5] = f;
+  m[10] = (far + near) * nf;
+  m[11] = -1;
+  m[14] = 2 * far * near * nf;
+  return m;
+}
+
+function lookAt(eye, target, up) {
+  let fx = target[0] - eye[0];
+  let fy = target[1] - eye[1];
+  let fz = target[2] - eye[2];
+  const fl = Math.hypot(fx, fy, fz) || 1;
+  fx /= fl; fy /= fl; fz /= fl;
+  let sx = fy * up[2] - fz * up[1];
+  let sy = fz * up[0] - fx * up[2];
+  let sz = fx * up[1] - fy * up[0];
+  const sl = Math.hypot(sx, sy, sz) || 1;
+  sx /= sl; sy /= sl; sz /= sl;
+  const ux = sy * fz - sz * fy;
+  const uy = sz * fx - sx * fz;
+  const uz = sx * fy - sy * fx;
+  const m = new Float32Array(16);
+  m[0] = sx;  m[1] = ux;  m[2] = -fx; m[3] = 0;
+  m[4] = sy;  m[5] = uy;  m[6] = -fy; m[7] = 0;
+  m[8] = sz;  m[9] = uz;  m[10] = -fz; m[11] = 0;
+  m[12] = -(sx * eye[0] + sy * eye[1] + sz * eye[2]);
+  m[13] = -(ux * eye[0] + uy * eye[1] + uz * eye[2]);
+  m[14] =  (fx * eye[0] + fy * eye[1] + fz * eye[2]);
+  m[15] = 1;
+  return m;
+}
+
+function multiply(a, b) {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < 4; r++) {
+      o[c * 4 + r] =
+        a[r] * b[c * 4] +
+        a[4 + r] * b[c * 4 + 1] +
+        a[8 + r] * b[c * 4 + 2] +
+        a[12 + r] * b[c * 4 + 3];
+    }
+  }
+  return o;
+}
+
+function viewProj() {
+  const cp = Math.cos(pitch);
+  const eye = [
+    distance * cp * Math.sin(yaw),
+    distance * Math.sin(pitch),
+    distance * cp * Math.cos(yaw),
+  ];
+  const aspect = canvas.width / Math.max(1, canvas.height);
+  return multiply(perspective(0.85, aspect, 0.1, 2000), lookAt(eye, [0, 0, 0], [0, 1, 0]));
+}
+
+const shaderCode = `
+struct Bird {
+  pos: vec3<f32>,
+  flap: f32,
+  vel: vec3<f32>,
+  bank: f32,
+  turn: vec3<f32>,
+  pad: f32,
+}
+
+struct Uniforms {
+  viewProj: mat4x4<f32>,
+  count: u32,
+  neighbors: u32,
+  hierarchyMode: f32,
+  dt: f32,
+  separation: f32,
+  alignment: f32,
+  cohesion: f32,
+  birdSize: f32,
+  drag: f32,
+  minVelocity: f32,
+  separationDistance: f32,
+  turnResponse: f32,
+  turnCoupling: f32,
+  hierarchyStrength: f32,
+  falloffScale: f32,
+  falloffPower: f32,
+}
+
+struct HierNode {
+  count: atomic<i32>,
+  posX: atomic<i32>,
+  posY: atomic<i32>,
+  posZ: atomic<i32>,
+  velX: atomic<i32>,
+  velY: atomic<i32>,
+  velZ: atomic<i32>,
+  turnX: atomic<i32>,
+  turnY: atomic<i32>,
+  turnZ: atomic<i32>,
+}
+
+struct HierAccum {
+  weight: f32,
+  cohesion: vec3<f32>,
+  velocity: vec3<f32>,
+  turn: vec3<f32>,
+  represented: u32,
+}
+
+const BOX_HALF: f32 = ${BOX_HALF}.0;
+const CELL_SIZE: f32 = ${CELL_SIZE}.0;
+const GRID: i32 = ${GRID};
+const NUM_CELLS: u32 = ${NUM_CELLS}u;
+const MAX_K: u32 = ${MAX_K}u;
+const HIER_DIM: u32 = ${HIER_DIM}u;
+const HIER_LEAF_NODES: u32 = ${HIER_LEAF_NODES}u;
+const HIER_TOTAL_NODES: u32 = ${HIER_TOTAL_NODES}u;
+const HIER_OFFSETS = array<u32, 7>(0u, 262144u, 294912u, 299008u, 299520u, 299584u, 299592u);
+const HIER_DIMS = array<u32, 7>(64u, 32u, 16u, 8u, 4u, 2u, 1u);
+const POS_SCALE: f32 = 256.0;
+const VEL_SCALE: f32 = 256.0;
+const TURN_SCALE: f32 = 4096.0;
+const COLOR_SPEED: f32 = ${COLOR_SPEED}.0;
+const MAX_FORCE: f32 = 48.0;
+const WALL_MARGIN: f32 = 9.0;
+const BIRD_SCALE: f32 = 2.15;
+const FLAP_DV: f32 = 4.0;
+const FLAP_DURATION: f32 = 0.45;
+const RESTING_WING_LIFT: f32 = 0.895;
+const TURN_DAMPING: f32 = 1.5;
+const MAX_TURN_RATE: f32 = 3.5;
+
+@group(0) @binding(0) var<uniform> params: Uniforms;
+@group(0) @binding(1) var<storage, read> birdsIn: array<Bird>;
+@group(0) @binding(2) var<storage, read_write> birdsOut: array<Bird>;
+@group(0) @binding(3) var<storage, read_write> cellAtomic: array<atomic<u32>>;
+@group(0) @binding(4) var<storage, read_write> cellCount: array<u32>;
+@group(0) @binding(5) var<storage, read_write> cellStarts: array<u32>;
+@group(0) @binding(6) var<storage, read_write> cellCursor: array<atomic<u32>>;
+@group(0) @binding(7) var<storage, read_write> indices: array<u32>;
+@group(0) @binding(8) var<storage, read_write> hierarchy: array<HierNode>;
+@group(0) @binding(9) var<storage, read_write> coverageError: atomic<u32>;
+
+fn worldToCell(p: vec3<f32>) -> vec3<i32> {
+  let g = vec3<i32>(floor((p + vec3<f32>(BOX_HALF)) / CELL_SIZE));
+  return clamp(g, vec3<i32>(0), vec3<i32>(GRID - 1));
+}
+
+fn cellIndex(c: vec3<i32>) -> u32 {
+  return u32(c.x) + u32(GRID) * (u32(c.y) + u32(GRID) * u32(c.z));
+}
+
+fn hierarchyCell(p: vec3<f32>) -> vec3<u32> {
+  let normalized = clamp((p + vec3<f32>(BOX_HALF)) / (BOX_HALF * 2.0), vec3<f32>(0.0), vec3<f32>(0.999999));
+  return vec3<u32>(floor(normalized * f32(HIER_DIM)));
+}
+
+fn hierarchyIndex(c: vec3<u32>, dim: u32, offset: u32) -> u32 {
+  return offset + c.x + dim * (c.y + dim * c.z);
+}
+
+fn quantizedPosition(v: vec3<f32>) -> vec3<i32> {
+  return vec3<i32>(round(clamp(v, vec3<f32>(-BOX_HALF), vec3<f32>(BOX_HALF)) * POS_SCALE));
+}
+
+fn quantizedVelocity(v: vec3<f32>) -> vec3<i32> {
+  return vec3<i32>(round(clamp(v, vec3<f32>(-64.0), vec3<f32>(64.0)) * VEL_SCALE));
+}
+
+fn quantizedTurn(v: vec3<f32>) -> vec3<i32> {
+  return vec3<i32>(round(clamp(v, vec3<f32>(-4.0), vec3<f32>(4.0)) * TURN_SCALE));
+}
+
+fn addHierarchyNode(
+  nodeIndex: u32,
+  nodeSize: f32,
+  me: Bird,
+  subtractSelf: bool,
+  accum: ptr<function, HierAccum>
+) {
+  var count = atomicLoad(&hierarchy[nodeIndex].count);
+  var posSum = vec3<i32>(
+    atomicLoad(&hierarchy[nodeIndex].posX),
+    atomicLoad(&hierarchy[nodeIndex].posY),
+    atomicLoad(&hierarchy[nodeIndex].posZ)
+  );
+  var velSum = vec3<i32>(
+    atomicLoad(&hierarchy[nodeIndex].velX),
+    atomicLoad(&hierarchy[nodeIndex].velY),
+    atomicLoad(&hierarchy[nodeIndex].velZ)
+  );
+  var turnSum = vec3<i32>(
+    atomicLoad(&hierarchy[nodeIndex].turnX),
+    atomicLoad(&hierarchy[nodeIndex].turnY),
+    atomicLoad(&hierarchy[nodeIndex].turnZ)
+  );
+  if (subtractSelf) {
+    count = count - 1;
+    posSum = posSum - quantizedPosition(me.pos);
+    velSum = velSum - quantizedVelocity(me.vel);
+    turnSum = turnSum - quantizedTurn(me.turn);
+  }
+  if (count <= 0) { return; }
+
+  let countF = f32(count);
+  let decodedPos = vec3<f32>(posSum) / POS_SCALE;
+  let decodedVel = vec3<f32>(velSum) / VEL_SCALE;
+  let decodedTurn = vec3<f32>(turnSum) / TURN_SCALE;
+  let centroid = decodedPos / countF;
+  let effectiveDistance = max(length(centroid - me.pos), nodeSize * 0.5);
+  let scale = max(params.falloffScale, 0.001);
+  let weight = 1.0 / (1.0 + pow(effectiveDistance / scale, params.falloffPower));
+
+  (*accum).weight = (*accum).weight + countF * weight;
+  (*accum).cohesion = (*accum).cohesion + (decodedPos - me.pos * countF) * weight;
+  (*accum).velocity = (*accum).velocity + decodedVel * weight;
+  (*accum).turn = (*accum).turn + decodedTurn * weight;
+  (*accum).represented = (*accum).represented + u32(count);
+}
+
+fn limitLen(v: vec3<f32>, maxLen: f32) -> vec3<f32> {
+  let len = length(v);
+  if (len > maxLen) { return v * (maxLen / len); }
+  return v;
+}
+
+fn steer(desired: vec3<f32>, vel: vec3<f32>) -> vec3<f32> {
+  let len = length(desired);
+  if (len < 1e-5) { return vec3<f32>(0.0); }
+  return limitLen((desired / len) * length(vel) - vel, MAX_FORCE);
+}
+
+fn rotateByAngularVelocity(v: vec3<f32>, omega: vec3<f32>, dt: f32) -> vec3<f32> {
+  let rate = length(omega);
+  if (rate < 1e-5) { return v; }
+  let axis = omega / rate;
+  let angle = rate * dt;
+  let c = cos(angle);
+  let s = sin(angle);
+  return v * c + cross(axis, v) * s + axis * dot(axis, v) * (1.0 - c);
+}
+
+fn hash11(n: u32) -> f32 {
+  var x = n;
+  x = (x ^ 61u) ^ (x >> 16u);
+  x = x * 9u;
+  x = x ^ (x >> 4u);
+  x = x * 0x27d4eb2du;
+  x = x ^ (x >> 15u);
+  return f32(x) / 4294967295.0;
+}
+
+@compute @workgroup_size(64)
+fn clearHierarchy(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let i = gid.x;
+  if (i >= HIER_LEAF_NODES) { return; }
+  atomicStore(&hierarchy[i].count, 0);
+  atomicStore(&hierarchy[i].posX, 0);
+  atomicStore(&hierarchy[i].posY, 0);
+  atomicStore(&hierarchy[i].posZ, 0);
+  atomicStore(&hierarchy[i].velX, 0);
+  atomicStore(&hierarchy[i].velY, 0);
+  atomicStore(&hierarchy[i].velZ, 0);
+  atomicStore(&hierarchy[i].turnX, 0);
+  atomicStore(&hierarchy[i].turnY, 0);
+  atomicStore(&hierarchy[i].turnZ, 0);
+  if (i == 0u) { atomicStore(&coverageError, 0u); }
+}
+
+@compute @workgroup_size(64)
+fn accumulateHierarchy(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let i = gid.x;
+  if (i >= params.count) { return; }
+  let bird = birdsIn[i];
+  let nodeIndex = hierarchyIndex(hierarchyCell(bird.pos), HIER_DIM, 0u);
+  let p = quantizedPosition(bird.pos);
+  let v = quantizedVelocity(bird.vel);
+  let t = quantizedTurn(bird.turn);
+  atomicAdd(&hierarchy[nodeIndex].count, 1);
+  atomicAdd(&hierarchy[nodeIndex].posX, p.x);
+  atomicAdd(&hierarchy[nodeIndex].posY, p.y);
+  atomicAdd(&hierarchy[nodeIndex].posZ, p.z);
+  atomicAdd(&hierarchy[nodeIndex].velX, v.x);
+  atomicAdd(&hierarchy[nodeIndex].velY, v.y);
+  atomicAdd(&hierarchy[nodeIndex].velZ, v.z);
+  atomicAdd(&hierarchy[nodeIndex].turnX, t.x);
+  atomicAdd(&hierarchy[nodeIndex].turnY, t.y);
+  atomicAdd(&hierarchy[nodeIndex].turnZ, t.z);
+}
+
+fn reduceHierarchyNode(parentLinear: u32, level: u32) {
+  let childDim = HIER_DIMS[level];
+  let parentDim = HIER_DIMS[level + 1u];
+  let px = parentLinear % parentDim;
+  let py = (parentLinear / parentDim) % parentDim;
+  let pz = parentLinear / (parentDim * parentDim);
+  let base = vec3<u32>(px, py, pz) * 2u;
+
+  var count = 0;
+  var posSum = vec3<i32>(0);
+  var velSum = vec3<i32>(0);
+  var turnSum = vec3<i32>(0);
+  for (var z = 0u; z < 2u; z++) {
+    for (var y = 0u; y < 2u; y++) {
+      for (var x = 0u; x < 2u; x++) {
+        let childIndex = hierarchyIndex(base + vec3<u32>(x, y, z), childDim, HIER_OFFSETS[level]);
+        count = count + atomicLoad(&hierarchy[childIndex].count);
+        posSum = posSum + vec3<i32>(
+          atomicLoad(&hierarchy[childIndex].posX),
+          atomicLoad(&hierarchy[childIndex].posY),
+          atomicLoad(&hierarchy[childIndex].posZ)
+        );
+        velSum = velSum + vec3<i32>(
+          atomicLoad(&hierarchy[childIndex].velX),
+          atomicLoad(&hierarchy[childIndex].velY),
+          atomicLoad(&hierarchy[childIndex].velZ)
+        );
+        turnSum = turnSum + vec3<i32>(
+          atomicLoad(&hierarchy[childIndex].turnX),
+          atomicLoad(&hierarchy[childIndex].turnY),
+          atomicLoad(&hierarchy[childIndex].turnZ)
+        );
+      }
+    }
+  }
+
+  let parentIndex = HIER_OFFSETS[level + 1u] + parentLinear;
+  atomicStore(&hierarchy[parentIndex].count, count);
+  atomicStore(&hierarchy[parentIndex].posX, posSum.x);
+  atomicStore(&hierarchy[parentIndex].posY, posSum.y);
+  atomicStore(&hierarchy[parentIndex].posZ, posSum.z);
+  atomicStore(&hierarchy[parentIndex].velX, velSum.x);
+  atomicStore(&hierarchy[parentIndex].velY, velSum.y);
+  atomicStore(&hierarchy[parentIndex].velZ, velSum.z);
+  atomicStore(&hierarchy[parentIndex].turnX, turnSum.x);
+  atomicStore(&hierarchy[parentIndex].turnY, turnSum.y);
+  atomicStore(&hierarchy[parentIndex].turnZ, turnSum.z);
+}
+
+@compute @workgroup_size(64)
+fn reduceHierarchy0(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x < 32768u) { reduceHierarchyNode(gid.x, 0u); }
+}
+@compute @workgroup_size(64)
+fn reduceHierarchy1(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x < 4096u) { reduceHierarchyNode(gid.x, 1u); }
+}
+@compute @workgroup_size(64)
+fn reduceHierarchy2(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x < 512u) { reduceHierarchyNode(gid.x, 2u); }
+}
+@compute @workgroup_size(64)
+fn reduceHierarchy3(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x < 64u) { reduceHierarchyNode(gid.x, 3u); }
+}
+@compute @workgroup_size(64)
+fn reduceHierarchy4(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x < 8u) { reduceHierarchyNode(gid.x, 4u); }
+}
+@compute @workgroup_size(64)
+fn reduceHierarchy5(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x < 1u) { reduceHierarchyNode(gid.x, 5u); }
+}
+
+@compute @workgroup_size(64)
+fn clearCells(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x >= NUM_CELLS) { return; }
+  atomicStore(&cellAtomic[gid.x], 0u);
+}
+
+@compute @workgroup_size(64)
+fn countBirds(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let i = gid.x;
+  if (i >= params.count) { return; }
+  let c = cellIndex(worldToCell(birdsIn[i].pos));
+  atomicAdd(&cellAtomic[c], 1u);
+}
+
+@compute @workgroup_size(1)
+fn prefixSum() {
+  var sum = 0u;
+  for (var i = 0u; i < NUM_CELLS; i++) {
+    let c = atomicLoad(&cellAtomic[i]);
+    cellCount[i] = c;
+    cellStarts[i] = sum;
+    atomicStore(&cellCursor[i], sum);
+    sum = sum + c;
+  }
+}
+
+@compute @workgroup_size(64)
+fn scatter(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let i = gid.x;
+  if (i >= params.count) { return; }
+  let c = cellIndex(worldToCell(birdsIn[i].pos));
+  let slot = atomicAdd(&cellCursor[c], 1u);
+  indices[slot] = i;
+}
+
+@compute @workgroup_size(64)
+fn flock(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let i = gid.x;
+  if (i >= params.count) { return; }
+
+  let me = birdsIn[i];
+  var pos = me.pos;
+  var vel = me.vel;
+  let kmax = min(params.neighbors, MAX_K);
+
+  var bestD: array<f32, 32>;
+  var bestI: array<u32, 32>;
+  for (var k = 0u; k < MAX_K; k++) {
+    bestD[k] = 1e20;
+    bestI[k] = 0xffffffffu;
+  }
+
+  // Search concentric cell shells until the nearest K birds are provably
+  // known. This is topological: sparse birds search farther rather than
+  // accepting fewer neighbors because of a fixed metric radius.
+  let home = worldToCell(pos);
+  for (var shell = 0; shell < GRID; shell++) {
+    let minC = max(home - vec3<i32>(shell), vec3<i32>(0));
+    let maxC = min(home + vec3<i32>(shell), vec3<i32>(GRID - 1));
+    for (var z = minC.z; z <= maxC.z; z++) {
+      for (var y = minC.y; y <= maxC.y; y++) {
+        for (var x = minC.x; x <= maxC.x; x++) {
+          let delta = abs(vec3<i32>(x, y, z) - home);
+          if (max(delta.x, max(delta.y, delta.z)) != shell) { continue; }
+          let ci = cellIndex(vec3<i32>(x, y, z));
+          let start = cellStarts[ci];
+          let n = cellCount[ci];
+          for (var j = 0u; j < n; j++) {
+            let id = indices[start + j];
+            if (id == i) { continue; }
+            let d = birdsIn[id].pos - pos;
+            let d2 = dot(d, d);
+            if (d2 >= bestD[kmax - 1u]) { continue; }
+            var slot = kmax - 1u;
+            loop {
+              if (slot == 0u) { break; }
+              if (d2 >= bestD[slot - 1u]) { break; }
+              bestD[slot] = bestD[slot - 1u];
+              bestI[slot] = bestI[slot - 1u];
+              slot = slot - 1u;
+            }
+            bestD[slot] = d2;
+            bestI[slot] = id;
+          }
+        }
+      }
+    }
+
+    // Any unvisited cell lies beyond one of these six planes. Once the
+    // current Kth distance is inside all of them, no unseen bird can win.
+    if (bestI[kmax - 1u] != 0xffffffffu) {
+      var unseen = 1e20;
+      if (minC.x > 0) { unseen = min(unseen, pos.x - (f32(minC.x) * CELL_SIZE - BOX_HALF)); }
+      if (minC.y > 0) { unseen = min(unseen, pos.y - (f32(minC.y) * CELL_SIZE - BOX_HALF)); }
+      if (minC.z > 0) { unseen = min(unseen, pos.z - (f32(minC.z) * CELL_SIZE - BOX_HALF)); }
+      if (maxC.x < GRID - 1) { unseen = min(unseen, (f32(maxC.x + 1) * CELL_SIZE - BOX_HALF) - pos.x); }
+      if (maxC.y < GRID - 1) { unseen = min(unseen, (f32(maxC.y + 1) * CELL_SIZE - BOX_HALF) - pos.y); }
+      if (maxC.z < GRID - 1) { unseen = min(unseen, (f32(maxC.z + 1) * CELL_SIZE - BOX_HALF) - pos.z); }
+      if (bestD[kmax - 1u] <= unseen * unseen) { break; }
+    }
+  }
+
+  var sep = vec3<f32>(0.0);
+  var localAli = vec3<f32>(0.0);
+  var localCoh = vec3<f32>(0.0);
+  var localTurn = vec3<f32>(0.0);
+  var localUsed = 0u;
+  let sepRadius = BIRD_SCALE * params.birdSize * params.separationDistance;
+  let sepR2 = sepRadius * sepRadius;
+  for (var n = 0u; n < kmax; n++) {
+    let id = bestI[n];
+    if (id == 0xffffffffu) { break; }
+    let other = birdsIn[id];
+    let d2 = bestD[n];
+    localAli = localAli + other.vel;
+    localCoh = localCoh + other.pos;
+    localTurn = localTurn + other.turn;
+    localUsed = localUsed + 1u;
+    if (d2 < sepR2) {
+      let dist = sqrt(d2);
+      var outward: vec3<f32>;
+      if (dist < 1e-4) {
+        // Give an exactly overlapping pair equal and opposite directions.
+        let lo = min(i, id);
+        let hi = max(i, id);
+        outward = normalize(vec3<f32>(
+          hash11(lo * 17u + hi) * 2.0 - 1.0,
+          hash11(lo + hi * 3u + 7u) * 2.0 - 1.0,
+          hash11(lo * 11u + hi * 5u + 13u) * 2.0 - 1.0
+        ));
+        if (i > id) { outward = -outward; }
+      } else {
+        outward = (pos - other.pos) / dist;
+      }
+      sep = sep + outward * (1.0 - dist / sepRadius);
+    }
+  }
+
+  // Own leaf plus seven sibling subtrees at each ancestor level partitions
+  // every other hierarchy leaf exactly once: at most 43 aggregate reads.
+  var global = HierAccum(0.0, vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0), 0u);
+  var hierarchyCoord = hierarchyCell(pos);
+  addHierarchyNode(
+    hierarchyIndex(hierarchyCoord, HIER_DIM, HIER_OFFSETS[0]),
+    (BOX_HALF * 2.0) / f32(HIER_DIM),
+    me,
+    true,
+    &global
+  );
+  for (var level = 0u; level < 6u; level++) {
+    let dim = HIER_DIMS[level];
+    let parentCoord = hierarchyCoord / 2u;
+    let childBase = parentCoord * 2u;
+    let nodeSize = (BOX_HALF * 2.0) / f32(dim);
+    for (var z = 0u; z < 2u; z++) {
+      for (var y = 0u; y < 2u; y++) {
+        for (var x = 0u; x < 2u; x++) {
+          let sibling = childBase + vec3<u32>(x, y, z);
+          if (all(sibling == hierarchyCoord)) { continue; }
+          addHierarchyNode(
+            hierarchyIndex(sibling, dim, HIER_OFFSETS[level]),
+            nodeSize,
+            me,
+            false,
+            &global
+          );
+        }
+      }
+    }
+    hierarchyCoord = parentCoord;
+  }
+  let expectedRepresented = params.count - 1u;
+  let coverageDelta = u32(abs(i32(global.represented) - i32(expectedRepresented)));
+  atomicMax(&coverageError, coverageDelta);
+
+  var acc = vec3<f32>(0.0);
+  if (params.hierarchyMode > 0.5 && global.weight > 1e-5) {
+    let hierarchyScale = params.hierarchyStrength;
+    acc = acc + steer(global.velocity / global.weight, vel) * params.alignment * hierarchyScale;
+    acc = acc + steer(global.cohesion / global.weight, vel) * params.cohesion * hierarchyScale;
+  } else if (localUsed > 0u) {
+    let inv = 1.0 / f32(localUsed);
+    acc = acc + steer(localAli * inv, vel) * params.alignment;
+    acc = acc + steer(localCoh * inv - pos, vel) * params.cohesion;
+  }
+
+  // Soft turn away from the walls, then a hard reflect if a bird still hits one.
+  let margin = WALL_MARGIN;
+  if (pos.x > BOX_HALF - margin) { acc.x = acc.x - (1.0 - (BOX_HALF - pos.x) / margin) * 80.0; }
+  if (pos.x < -BOX_HALF + margin) { acc.x = acc.x + (1.0 - (pos.x + BOX_HALF) / margin) * 80.0; }
+  if (pos.y > BOX_HALF - margin) { acc.y = acc.y - (1.0 - (BOX_HALF - pos.y) / margin) * 80.0; }
+  if (pos.y < -BOX_HALF + margin) { acc.y = acc.y + (1.0 - (pos.y + BOX_HALF) / margin) * 80.0; }
+  if (pos.z > BOX_HALF - margin) { acc.z = acc.z - (1.0 - (BOX_HALF - pos.z) / margin) * 80.0; }
+  if (pos.z < -BOX_HALF + margin) { acc.z = acc.z + (1.0 - (pos.z + BOX_HALF) / margin) * 80.0; }
+  acc = limitLen(acc, 70.0);
+
+  // Heading changes have inertia: local steering accelerates angular velocity,
+  // and neighboring turn rates couple so a turn can propagate as a wave.
+  let speedBeforeSteering = length(vel);
+  var turn = me.turn;
+  if (speedBeforeSteering > 1e-4) {
+    let fwdBeforeSteering = vel / speedBeforeSteering;
+    var turnAccel = cross(fwdBeforeSteering, acc) * (params.turnResponse / speedBeforeSteering);
+    if (params.hierarchyMode > 0.5 && global.weight > 1e-5) {
+      turnAccel = turnAccel
+        + (global.turn / global.weight - turn)
+        * params.turnCoupling
+        * params.hierarchyStrength;
+    } else if (localUsed > 0u) {
+      turnAccel = turnAccel
+        + (localTurn / f32(localUsed) - turn)
+        * params.turnCoupling;
+    }
+    turnAccel = turnAccel - turn * TURN_DAMPING;
+    turn = limitLen(turn + turnAccel * params.dt, MAX_TURN_RATE);
+    vel = normalize(rotateByAngularVelocity(fwdBeforeSteering, turn, params.dt)) * speedBeforeSteering;
+  }
+
+  // Separation redirects velocity outward without changing its speed.
+  let speedBeforeSeparation = length(vel);
+  if (speedBeforeSeparation > 1e-4 && length(sep) > 1e-4) {
+    vel = vel + limitLen(sep, 1.0) * (MAX_FORCE * params.separation * params.dt);
+    vel = normalize(vel) * speedBeforeSeparation;
+  }
+
+  // Quadratic drag removes speed. A flap is a discrete impulse along the
+  // current heading once speed falls below the selected minimum.
+  var speed = length(vel);
+  var heading = vec3<f32>(0.0, 0.0, 1.0);
+  if (speed > 1e-4) { heading = vel / speed; }
+  speed = max(0.0, speed - params.drag * speed * speed * params.dt);
+  var flap = max(0.0, me.flap - params.dt);
+  if (speed < params.minVelocity && flap <= 0.0) {
+    speed = speed + FLAP_DV;
+    flap = FLAP_DURATION;
+  }
+  vel = heading * speed;
+  pos = pos + vel * params.dt;
+
+  if (pos.x > BOX_HALF) { pos.x = BOX_HALF; vel.x = -abs(vel.x); }
+  if (pos.x < -BOX_HALF) { pos.x = -BOX_HALF; vel.x = abs(vel.x); }
+  if (pos.y > BOX_HALF) { pos.y = BOX_HALF; vel.y = -abs(vel.y); }
+  if (pos.y < -BOX_HALF) { pos.y = -BOX_HALF; vel.y = abs(vel.y); }
+  if (pos.z > BOX_HALF) { pos.z = BOX_HALF; vel.z = -abs(vel.z); }
+  if (pos.z < -BOX_HALF) { pos.z = -BOX_HALF; vel.z = abs(vel.z); }
+
+  var upRef = vec3<f32>(0.0, 1.0, 0.0);
+  var fwd = vel;
+  let fwdLen = length(fwd);
+  if (fwdLen > 1e-4) { fwd = fwd / fwdLen; } else { fwd = vec3<f32>(0.0, 0.0, 1.0); }
+  if (abs(dot(fwd, upRef)) > 0.95) { upRef = vec3<f32>(1.0, 0.0, 0.0); }
+  let right = normalize(cross(fwd, upRef));
+  let side = dot(acc, right);
+  let targetBank = clamp(-side * 0.018, -0.9, 0.9);
+  let bank = me.bank + (targetBank - me.bank) * min(1.0, params.dt * 4.0);
+
+  var outBird: Bird;
+  outBird.pos = pos;
+  outBird.flap = flap;
+  outBird.vel = vel;
+  outBird.bank = bank;
+  outBird.turn = turn;
+  outBird.pad = 0.0;
+  birdsOut[i] = outBird;
+}
+
+struct VSOut {
+  @builtin(position) clip: vec4<f32>,
+  @location(0) color: vec3<f32>,
+  @location(1) nose: f32,
+  @location(2) @interpolate(flat) normal: vec3<f32>,
+}
+
+fn birdBasis(vel: vec3<f32>, bank: f32) -> mat3x3<f32> {
+  var fwd = vel;
+  let sp = length(fwd);
+  if (sp > 1e-4) { fwd = fwd / sp; } else { fwd = vec3<f32>(0.0, 0.0, 1.0); }
+  var upRef = vec3<f32>(0.0, 1.0, 0.0);
+  if (abs(dot(fwd, upRef)) > 0.95) { upRef = vec3<f32>(1.0, 0.0, 0.0); }
+  let right0 = normalize(cross(fwd, upRef));
+  let up0 = normalize(cross(right0, fwd));
+  let cb = cos(bank);
+  let sb = sin(bank);
+  let right = right0 * cb + up0 * sb;
+  let up = up0 * cb - right0 * sb;
+  return mat3x3<f32>(right, up, fwd);
+}
+
+fn wingCorner(which: u32, corner: u32, lift: f32) -> vec3<f32> {
+  // The wings share their nose-to-tail edge. The nose is the forward vertex
+  // of each wing, so the heading stays obvious even when a wing is edge-on.
+  if (which == 0u) {
+    if (corner == 0u) { return vec3<f32>(0.0, 0.08, 1.35); }
+    if (corner == 1u) { return vec3<f32>(-1.55, lift, -0.05); }
+    return vec3<f32>(0.0, lift * 0.2, -0.72);
+  }
+  if (corner == 0u) { return vec3<f32>(0.0, 0.08, 1.35); }
+  if (corner == 1u) { return vec3<f32>(0.0, lift * 0.2, -0.72); }
+  return vec3<f32>(1.55, lift, -0.05);
+}
+
+@vertex
+fn vsBird(@builtin(vertex_index) vi: u32, @builtin(instance_index) inst: u32) -> VSOut {
+  let b = birdsIn[inst];
+  let basis = birdBasis(b.vel, b.bank);
+  let h = hash11(inst);
+  var lift = RESTING_WING_LIFT;
+  if (b.flap > 0.0) {
+    let phase = clamp(1.0 - b.flap / FLAP_DURATION, 0.0, 1.0);
+    lift = lift + sin(phase * 6.2831853) * 0.9;
+  }
+  let which = vi / 3u;
+  let corner = vi % 3u;
+  let scale = BIRD_SCALE * params.birdSize * (0.88 + 0.24 * h);
+  let local = wingCorner(which, corner, lift) * scale;
+  let world = b.pos + basis * local;
+
+  let p0 = wingCorner(which, 0u, lift);
+  let p1 = wingCorner(which, 1u, lift);
+  let p2 = wingCorner(which, 2u, lift);
+  let nLocal = normalize(cross(p1 - p0, p2 - p0));
+  let nWorld = normalize(basis * nLocal);
+
+  // Map velocity components around the initial maximum speed to RGB [0, 1].
+  var color = clamp(
+    b.vel / (2.0 * COLOR_SPEED) + vec3<f32>(0.5),
+    vec3<f32>(0.0),
+    vec3<f32>(1.0)
+  );
+  if (which == 1u) { color = color * 0.78; }
+
+  var out: VSOut;
+  out.clip = params.viewProj * vec4<f32>(world, 1.0);
+  out.color = color;
+  out.nose = select(0.15, 1.0, corner == 0u);
+  out.normal = nWorld;
+  return out;
+}
+
+@fragment
+fn fsBird(in: VSOut) -> @location(0) vec4<f32> {
+  let lightDir = normalize(vec3<f32>(-0.25, 0.82, 0.45));
+  let nd = abs(dot(normalize(in.normal), lightDir));
+  let lit = (0.34 + 0.66 * nd) * (0.72 + 0.40 * in.nose);
+  return vec4<f32>(in.color * lit, 1.0);
+}
+
+@vertex
+fn vsBox(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> {
+  let edge = vi / 2u;
+  let end = vi & 1u;
+  let axis = edge / 4u;
+  let pair = edge % 4u;
+  var bits: u32;
+  if (axis == 0u) {
+    bits = end | (pair << 1u);
+  } else if (axis == 1u) {
+    bits = (pair & 1u) | (end << 1u) | ((pair & 2u) << 1u);
+  } else {
+    bits = pair | (end << 2u);
+  }
+  let x = select(-BOX_HALF, BOX_HALF, (bits & 1u) == 1u);
+  let y = select(-BOX_HALF, BOX_HALF, (bits & 2u) == 2u);
+  let z = select(-BOX_HALF, BOX_HALF, (bits & 4u) == 4u);
+  return params.viewProj * vec4<f32>(x, y, z, 1.0);
+}
+
+@fragment
+fn fsBox() -> @location(0) vec4<f32> {
+  return vec4<f32>(0.45, 0.55, 0.78, 1.0);
+}
+`;
+
+function sliderValue(id) {
+  return parseFloat(ui[id].value);
+}
+
+function syncReadouts() {
+  readouts.count.value = String(birdCount);
+  readouts.sep.value = separation.toFixed(2);
+  readouts.sepDist.value = separationDistance.toFixed(2);
+  readouts.ali.value = alignment.toFixed(2);
+  readouts.coh.value = cohesion.toFixed(2);
+  readouts.k.value = String(neighbors);
+  readouts.size.value = birdSize.toFixed(2);
+  readouts.drag.value = drag.toFixed(3);
+  readouts.minVel.value = minVelocity.toFixed(1);
+  readouts.turnResponse.value = turnResponse.toFixed(2);
+  readouts.turnCoupling.value = turnCoupling.toFixed(2);
+  readouts.hierarchy.value = hierarchyStrength.toFixed(2);
+  readouts.falloffScale.value = falloffScale.toFixed(1);
+  readouts.falloffPower.value = falloffPower.toFixed(2);
+  countEl.textContent = birdCount + ' birds';
+}
+
+function readSliders() {
+  birdCount = Math.max(1, Math.min(MAX_BIRDS, sliderValue('count') | 0));
+  separation = sliderValue('sep');
+  separationDistance = sliderValue('sepDist');
+  alignment = sliderValue('ali');
+  cohesion = sliderValue('coh');
+  neighbors = Math.max(1, Math.min(MAX_K, sliderValue('k') | 0));
+  birdSize = sliderValue('size');
+  drag = sliderValue('drag');
+  minVelocity = sliderValue('minVel');
+  turnResponse = sliderValue('turnResponse');
+  turnCoupling = sliderValue('turnCoupling');
+  hierarchyStrength = sliderValue('hierarchy');
+  falloffScale = sliderValue('falloffScale');
+  falloffPower = sliderValue('falloffPower');
+  syncReadouts();
+}
+
+for (const key of Object.keys(ui)) {
+  ui[key].addEventListener('input', readSliders);
+  readouts[key].addEventListener('change', () => {
+    const value = parseFloat(readouts[key].value);
+    if (Number.isFinite(value)) ui[key].value = String(value);
+    readSliders();
+  });
+}
+
+let dragging = false;
+let lastX = 0;
+let lastY = 0;
+canvas.addEventListener('pointerdown', (event) => {
+  dragging = true;
+  lastX = event.clientX;
+  lastY = event.clientY;
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener('pointermove', (event) => {
+  if (!dragging) return;
+  yaw -= (event.clientX - lastX) * 0.005;
+  pitch += (event.clientY - lastY) * 0.005;
+  pitch = Math.max(-1.25, Math.min(1.25, pitch));
+  lastX = event.clientX;
+  lastY = event.clientY;
+});
+canvas.addEventListener('pointerup', () => { dragging = false; });
+canvas.addEventListener('pointercancel', () => { dragging = false; });
+canvas.addEventListener('wheel', (event) => {
+  event.preventDefault();
+  distance *= Math.exp(event.deltaY * 0.001);
+  distance = Math.min(420, Math.max(30, distance));
+}, { passive: false });
+
+document.getElementById('btn-pause').addEventListener('click', () => {
+  paused = !paused;
+  document.getElementById('btn-pause').textContent = paused ? 'Resume' : 'Pause';
+});
+document.getElementById('btn-mode').addEventListener('click', () => {
+  hierarchyMode = !hierarchyMode;
+  document.getElementById('btn-mode').textContent = hierarchyMode ? 'Mode: hierarchy' : 'Mode: nearest';
+});
+document.getElementById('btn-box').addEventListener('click', () => {
+  showBox = !showBox;
+  document.getElementById('btn-box').textContent = showBox ? 'Hide box' : 'Show box';
+});
+function setFullscreenMode(enabled) {
+  fullscreenMode = enabled;
+  document.body.classList.toggle('fullscreen-mode', enabled);
+  document.getElementById('btn-fullscreen').textContent = enabled ? 'Exit fullscreen' : 'Fullscreen';
+}
+document.getElementById('btn-fullscreen').addEventListener('click', async () => {
+  if (fullscreenMode) {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    setFullscreenMode(false);
+    return;
+  }
+  setFullscreenMode(true);
+  try {
+    await document.documentElement.requestFullscreen();
+  } catch (err) {
+    console.warn('Native fullscreen unavailable; using distraction-free mode.', err);
+  }
+});
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) setFullscreenMode(true);
+  else if (fullscreenMode) setFullscreenMode(false);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && fullscreenMode) setFullscreenMode(false);
+});
+
+let device, context, format;
+let birdBuffers, srcIndex;
+let cellAtomic, cellCountBuf, cellStarts, cellCursor, indices;
+let hierarchyBuffer, coverageBuffer, coverageReadback;
+let uniformBuffer, uniformData, uniformF32, uniformU32;
+let pipelines;
+let depthTexture, msaaTexture, msaaView, depthView;
+let groups;
+let coverageReadPending = false;
+let coverageReadAt = 0;
+
+function storageBuffer(size) {
+  return device.createBuffer({
+    size,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+}
+
+function uploadBirds(data) {
+  device.queue.writeBuffer(birdBuffers[0], 0, data);
+  device.queue.writeBuffer(birdBuffers[1], 0, data);
+  srcIndex = 0;
+}
+
+function resizeTargets() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+  const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+  if (canvas.width === w && canvas.height === h && depthTexture) return;
+  canvas.width = w;
+  canvas.height = h;
+  if (depthTexture) depthTexture.destroy();
+  if (msaaTexture) msaaTexture.destroy();
+  msaaTexture = device.createTexture({
+    size: [w, h],
+    sampleCount: 4,
+    format,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  depthTexture = device.createTexture({
+    size: [w, h],
+    sampleCount: 4,
+    format: 'depth24plus',
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  msaaView = msaaTexture.createView();
+  depthView = depthTexture.createView();
+}
+
+function makeGroups() {
+  const layout = (pipe) => pipe.getBindGroupLayout(0);
+  groups = {
+    clear: device.createBindGroup({
+      layout: layout(pipelines.clear),
+      entries: [
+        { binding: 3, resource: { buffer: cellAtomic } },
+      ],
+    }),
+    prefix: device.createBindGroup({
+      layout: layout(pipelines.prefix),
+      entries: [
+        { binding: 3, resource: { buffer: cellAtomic } },
+        { binding: 4, resource: { buffer: cellCountBuf } },
+        { binding: 5, resource: { buffer: cellStarts } },
+        { binding: 6, resource: { buffer: cellCursor } },
+      ],
+    }),
+    box: device.createBindGroup({
+      layout: layout(pipelines.box),
+      entries: [
+        { binding: 0, resource: { buffer: uniformBuffer } },
+      ],
+    }),
+    hierarchyClear: device.createBindGroup({
+      layout: layout(pipelines.hierarchyClear),
+      entries: [
+        { binding: 8, resource: { buffer: hierarchyBuffer } },
+        { binding: 9, resource: { buffer: coverageBuffer } },
+      ],
+    }),
+  };
+  groups.hierarchyReduce = pipelines.hierarchyReduce.map((pipe) => device.createBindGroup({
+    layout: layout(pipe),
+    entries: [
+      { binding: 8, resource: { buffer: hierarchyBuffer } },
+    ],
+  }));
+  groups.count = [0, 1].map((i) => device.createBindGroup({
+    layout: layout(pipelines.count),
+    entries: [
+      { binding: 0, resource: { buffer: uniformBuffer } },
+      { binding: 1, resource: { buffer: birdBuffers[i] } },
+      { binding: 3, resource: { buffer: cellAtomic } },
+    ],
+  }));
+  groups.scatter = [0, 1].map((i) => device.createBindGroup({
+    layout: layout(pipelines.scatter),
+    entries: [
+      { binding: 0, resource: { buffer: uniformBuffer } },
+      { binding: 1, resource: { buffer: birdBuffers[i] } },
+      { binding: 6, resource: { buffer: cellCursor } },
+      { binding: 7, resource: { buffer: indices } },
+    ],
+  }));
+  groups.hierarchyAccum = [0, 1].map((i) => device.createBindGroup({
+    layout: layout(pipelines.hierarchyAccum),
+    entries: [
+      { binding: 0, resource: { buffer: uniformBuffer } },
+      { binding: 1, resource: { buffer: birdBuffers[i] } },
+      { binding: 8, resource: { buffer: hierarchyBuffer } },
+    ],
+  }));
+  groups.flock = [0, 1].map((i) => device.createBindGroup({
+    layout: layout(pipelines.flock),
+    entries: [
+      { binding: 0, resource: { buffer: uniformBuffer } },
+      { binding: 1, resource: { buffer: birdBuffers[i] } },
+      { binding: 2, resource: { buffer: birdBuffers[1 - i] } },
+      { binding: 4, resource: { buffer: cellCountBuf } },
+      { binding: 5, resource: { buffer: cellStarts } },
+      { binding: 7, resource: { buffer: indices } },
+      { binding: 8, resource: { buffer: hierarchyBuffer } },
+      { binding: 9, resource: { buffer: coverageBuffer } },
+    ],
+  }));
+  groups.render = [0, 1].map((i) => device.createBindGroup({
+    layout: layout(pipelines.bird),
+    entries: [
+      { binding: 0, resource: { buffer: uniformBuffer } },
+      { binding: 1, resource: { buffer: birdBuffers[i] } },
+    ],
+  }));
+}
+
+function writeUniforms(dt) {
+  const vp = viewProj();
+  uniformF32.set(vp, 0);
+  uniformU32[16] = birdCount;
+  uniformU32[17] = neighbors;
+  uniformF32[18] = hierarchyMode ? 1 : 0;
+  uniformF32[19] = dt;
+  uniformF32[20] = separation;
+  uniformF32[21] = alignment;
+  uniformF32[22] = cohesion;
+  uniformF32[23] = birdSize;
+  uniformF32[24] = drag;
+  uniformF32[25] = minVelocity;
+  uniformF32[26] = separationDistance;
+  uniformF32[27] = turnResponse;
+  uniformF32[28] = turnCoupling;
+  uniformF32[29] = hierarchyStrength;
+  uniformF32[30] = falloffScale;
+  uniformF32[31] = falloffPower;
+  device.queue.writeBuffer(uniformBuffer, 0, uniformData);
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!device) return;
+  resizeTargets();
+
+  const dt = paused ? 0 : Math.min(0.033, Math.max(0.001, (now - (frame.last || now)) / 1000));
+  frame.last = now;
+  writeUniforms(paused ? 0 : dt);
+
+  const encoder = device.createCommandEncoder();
+  if (!paused && dt > 0) {
+    const src = srcIndex;
+    const birdGroups = Math.ceil(birdCount / 64);
+    const cellGroups = Math.ceil(NUM_CELLS / 64);
+    const clearPass = encoder.beginComputePass();
+    clearPass.setPipeline(pipelines.clear);
+    clearPass.setBindGroup(0, groups.clear);
+    clearPass.dispatchWorkgroups(cellGroups);
+    clearPass.end();
+
+    const hierarchyClearPass = encoder.beginComputePass();
+    hierarchyClearPass.setPipeline(pipelines.hierarchyClear);
+    hierarchyClearPass.setBindGroup(0, groups.hierarchyClear);
+    hierarchyClearPass.dispatchWorkgroups(Math.ceil(HIER_LEAF_NODES / 64));
+    hierarchyClearPass.end();
+
+    const countPass = encoder.beginComputePass();
+    countPass.setPipeline(pipelines.count);
+    countPass.setBindGroup(0, groups.count[src]);
+    countPass.dispatchWorkgroups(birdGroups);
+    countPass.end();
+
+    const hierarchyAccumPass = encoder.beginComputePass();
+    hierarchyAccumPass.setPipeline(pipelines.hierarchyAccum);
+    hierarchyAccumPass.setBindGroup(0, groups.hierarchyAccum[src]);
+    hierarchyAccumPass.dispatchWorkgroups(birdGroups);
+    hierarchyAccumPass.end();
+
+    const reductionWorkgroups = [512, 64, 8, 1, 1, 1];
+    for (let level = 0; level < pipelines.hierarchyReduce.length; level++) {
+      const reducePass = encoder.beginComputePass();
+      reducePass.setPipeline(pipelines.hierarchyReduce[level]);
+      reducePass.setBindGroup(0, groups.hierarchyReduce[level]);
+      reducePass.dispatchWorkgroups(reductionWorkgroups[level]);
+      reducePass.end();
+    }
+
+    const prefixPass = encoder.beginComputePass();
+    prefixPass.setPipeline(pipelines.prefix);
+    prefixPass.setBindGroup(0, groups.prefix);
+    prefixPass.dispatchWorkgroups(1);
+    prefixPass.end();
+
+    const scatterPass = encoder.beginComputePass();
+    scatterPass.setPipeline(pipelines.scatter);
+    scatterPass.setBindGroup(0, groups.scatter[src]);
+    scatterPass.dispatchWorkgroups(birdGroups);
+    scatterPass.end();
+
+    const flockPass = encoder.beginComputePass();
+    flockPass.setPipeline(pipelines.flock);
+    flockPass.setBindGroup(0, groups.flock[src]);
+    flockPass.dispatchWorkgroups(birdGroups);
+    flockPass.end();
+    if (!coverageReadPending && now - coverageReadAt >= 500) {
+      encoder.copyBufferToBuffer(coverageBuffer, 0, coverageReadback, 0, 4);
+      coverageReadPending = true;
+      coverageReadAt = now;
+    }
+    srcIndex = 1 - src;
+  }
+
+  const renderIndex = srcIndex;
+  const view = context.getCurrentTexture().createView();
+  const pass = encoder.beginRenderPass({
+    colorAttachments: [{
+      view: msaaView,
+      resolveTarget: view,
+      clearValue: { r: 0, g: 0, b: 0, a: 1 },
+      loadOp: 'clear',
+      storeOp: 'discard',
+    }],
+    depthStencilAttachment: {
+      view: depthView,
+      depthClearValue: 1,
+      depthLoadOp: 'clear',
+      depthStoreOp: 'discard',
+    },
+  });
+  if (showBox && !fullscreenMode) {
+    pass.setPipeline(pipelines.box);
+    pass.setBindGroup(0, groups.box);
+    pass.draw(24);
+  }
+  pass.setPipeline(pipelines.bird);
+  pass.setBindGroup(0, groups.render[renderIndex]);
+  pass.draw(6, birdCount);
+  pass.end();
+  device.queue.submit([encoder.finish()]);
+  if (coverageReadPending && coverageReadback.mapState === 'unmapped') {
+    coverageReadback.mapAsync(GPUMapMode.READ).then(() => {
+      const error = new Uint32Array(coverageReadback.getMappedRange())[0];
+      coverageEl.textContent = error === 0 ? 'coverage exact' : 'coverage error ' + error;
+      coverageReadback.unmap();
+      coverageReadPending = false;
+    }).catch((err) => {
+      coverageReadPending = false;
+      showError(err.message);
+    });
+  }
+
+  if (!frame.stamp) frame.stamp = now;
+  frame.frames = (frame.frames || 0) + 1;
+  if (now - frame.stamp > 500) {
+    fpsEl.textContent = 'fps ' + Math.round(frame.frames * 1000 / (now - frame.stamp));
+    frame.frames = 0;
+    frame.stamp = now;
+  }
+}
+
+async function compile(code) {
+  const module = device.createShaderModule({ code });
+  const info = await module.getCompilationInfo();
+  const errors = info.messages.filter((m) => m.type === 'error');
+  if (errors.length) {
+    throw new Error(errors.map((m) => 'L' + m.lineNum + ': ' + m.message).join('\n'));
+  }
+  return module;
+}
+
+async function main() {
+  if (!navigator.gpu) {
+    showError('WebGPU is not available in this browser.');
+    return;
+  }
+  let adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+  if (!adapter) adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) {
+    showError('No WebGPU adapter found.');
+    return;
+  }
+  device = await adapter.requestDevice();
+  device.addEventListener('uncapturederror', (event) => {
+    showError(event.error.message);
+  });
+  context = canvas.getContext('webgpu');
+  format = navigator.gpu.getPreferredCanvasFormat();
+  context.configure({ device, format, alphaMode: 'opaque' });
+
+  const module = await compile(shaderCode);
+  device.pushErrorScope('validation');
+  const targets = [{ format }];
+  pipelines = {
+    clear: device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'clearCells' } }),
+    count: device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'countBirds' } }),
+    prefix: device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'prefixSum' } }),
+    scatter: device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'scatter' } }),
+    hierarchyClear: device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'clearHierarchy' } }),
+    hierarchyAccum: device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'accumulateHierarchy' } }),
+    hierarchyReduce: Array.from({ length: 6 }, (_, level) => device.createComputePipeline({
+      layout: 'auto',
+      compute: { module, entryPoint: 'reduceHierarchy' + level },
+    })),
+    flock: device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'flock' } }),
+    bird: device.createRenderPipeline({
+      layout: 'auto',
+      vertex: { module, entryPoint: 'vsBird' },
+      fragment: { module, entryPoint: 'fsBird', targets },
+      primitive: { topology: 'triangle-list', cullMode: 'none' },
+      depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' },
+      multisample: { count: 4 },
+    }),
+    box: device.createRenderPipeline({
+      layout: 'auto',
+      vertex: { module, entryPoint: 'vsBox' },
+      fragment: { module, entryPoint: 'fsBox', targets },
+      primitive: { topology: 'line-list' },
+      depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' },
+      multisample: { count: 4 },
+    }),
+  };
+
+  const initial = randomBirds();
+  birdBuffers = [0, 1].map(() => storageBuffer(initial.byteLength));
+  uploadBirds(initial);
+  cellAtomic = storageBuffer(NUM_CELLS * 4);
+  cellCountBuf = storageBuffer(NUM_CELLS * 4);
+  cellStarts = storageBuffer(NUM_CELLS * 4);
+  cellCursor = storageBuffer(NUM_CELLS * 4);
+  indices = storageBuffer(MAX_BIRDS * 4);
+  hierarchyBuffer = storageBuffer(HIER_TOTAL_NODES * HIER_NODE_BYTES);
+  coverageBuffer = device.createBuffer({
+    size: 4,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+  });
+  coverageReadback = device.createBuffer({
+    size: 4,
+    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+  });
+  uniformData = new ArrayBuffer(128);
+  uniformF32 = new Float32Array(uniformData);
+  uniformU32 = new Uint32Array(uniformData);
+  uniformBuffer = device.createBuffer({
+    size: uniformData.byteLength,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+
+  resizeTargets();
+  makeGroups();
+  readSliders();
+  const validationError = await device.popErrorScope();
+  if (validationError) throw new Error(validationError.message);
+
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    uploadBirds(randomBirds());
+  });
+
+  requestAnimationFrame(frame);
+}
+
+syncReadouts();
+main().catch((err) => showError(err.stack || err.message));
+</script>
+</body>
+</html>

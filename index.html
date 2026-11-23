@@ -100,31 +100,6 @@
                             <span class="recent-title">Piano</span>
                             <span class="recent-date">Aug 2026</span>
                         </a>
-                        <a href="https://www.youtube.com/watch?v=17aNI03Z1Zo" target="_blank" class="recent-item">
-                            <span class="recent-tag">Talk</span>
-                            <span class="recent-title">Awakening the Angels</span>
-                            <span class="recent-date">Aug 2026</span>
-                        </a>
-                        <a href="https://www.youtube.com/watch?v=wPwresMk5dg&amp;t=21720s" target="_blank" class="recent-item">
-                            <span class="recent-tag">Talk</span>
-                            <span class="recent-title">AGI-26 Keynote</span>
-                            <span class="recent-date">Jul 2026</span>
-                        </a>
-                        <a href="https://philiprosedale.substack.com/p/love-machine" target="_blank" class="recent-item">
-                            <span class="recent-tag">Essay</span>
-                            <span class="recent-title">Love Machine</span>
-                            <span class="recent-date">Jul 2026</span>
-                        </a>
-                        <a href="https://www.youtube.com/watch?v=DaUSfiAo-8o" target="_blank" class="recent-item">
-                            <span class="recent-tag">Talk</span>
-                            <span class="recent-title">SL23B: Meet the Lindens</span>
-                            <span class="recent-date">Jun 2026</span>
-                        </a>
-                        <a href="hypergraph.html" target="_blank" class="recent-item">
-                            <span class="recent-tag">Experiment</span>
-                            <span class="recent-title">Hypergraph</span>
-                            <span class="recent-date">Jun 2026</span>
-                        </a>
                     </div>
                 </div>
             </section>
@@ -133,6 +108,16 @@
                 <h2>Experiments</h2>
                 <div class="content">
                     <div class="experiment-grid">
+                        <div class="experiment-card">
+                            <h3><a href="flocking.html" target="_blank">Flocking</a></h3>
+                            <span class="item-date">Nov 2026</span>
+                            <p>GPU boids in a box. Each bird is two flapping triangles and steers from a handful of nearest neighbors. The box is split into cells, so a bird only searches the cells its vision radius touches.</p>
+                        </div>
+                        <div class="experiment-card">
+                            <h3><a href="flockingHierarchy.html" target="_blank">Hierarchical Flocking</a></h3>
+                            <span class="item-date">Nov 2026</span>
+                            <p>A GPU flocking experiment where every bird responds to the whole flock through a cascading spatial hierarchy.</p>
+                        </div>
                         <div class="experiment-card">
                             <h3><a href="gpuNeurons.html" target="_blank">GPU Neurons</a></h3>
                             <span class="item-date">Nov 2026</span>
@@ -145,30 +130,33 @@
                         </div>
                         <div class="experiment-card">
                             <h3><a href="interactiveNeurons.html" target="_blank">Interactive Neurons</a></h3>
-                            <span class="item-date">Mar 2026</span>
+                            <span class="item-date">Nov 2026</span>
                             <p>A spiking neural network simulator where you can drag neurons around, adjust weights, attach input and output keyboard letters, and play around with how this type of neural network learns.</p>
                         </div>
-                        
                         <div class="experiment-card">
-                            <h3><a href="https://www.shadertoy.com/view/3tcGzX" target="_blank">Emergent Coherence</a></h3>
-                            <p>This Shadertoy example is a nearest-neighbor spiking network demonstrating the emergence of a "heartbeat" shortly after starting in a random initial state.</p>
-                        </div>
-                        
-                        <div class="experiment-card">
-                            <h3><a href="ising.html" target="_blank">Alignment</a></h3>
-                            <span class="item-date">Mar 2026</span>
-                            <p>Vectors try to align with neighbors, creating complex islands of agreement.</p>
-                        </div>
-                        
-                        <div class="experiment-card">
-                            <h3><a href="particles.html" target="_blank">GPU Particles</a></h3>
-                            <span class="item-date">Mar 2026</span>
-                            <p>Particles with flocking and other behaviors, learning GPU coding.</p>
+                            <h3><a href="hierarchicalSearch.html" target="_blank">Hierarchical Life Rule Search</a></h3>
+                            <span class="item-date">Nov 2026</span>
+                            <p>An evolutionary search for non-repeating cellular automata rules where lateral neighbors, parents, and children can each affect cells differently.</p>
                         </div>
                         <div class="experiment-card">
-                            <h3><a href="flocking.html" target="_blank">Flocking</a></h3>
-                            <span class="item-date">Oct 2026</span>
-                            <p>GPU boids in a box. Each bird is two flapping triangles and steers from a handful of nearest neighbors. The box is split into cells, so a bird only searches the cells its vision radius touches.</p>
+                            <h3><a href="selfassembly.html" target="_blank">Self-Assembly</a></h3>
+                            <span class="item-date">Sep 2026</span>
+                            <p>Cells wander and collide, sometimes joining into organisms — and those organisms join into larger organisms, recursively, with no limit written into the rules. Each level of the emergent hierarchy gets its own boundary color, and sub-units fade back so a whole reads as a whole. Parts break away again too, so what you watch is a churning equilibrium rather than a collapse into one blob.</p>
+                        </div>
+                        <div class="experiment-card">
+                            <h3><a href="piano.html" target="_blank">Piano</a></h3>
+                            <span class="item-date">Aug 2026</span>
+                            <p>A spiking neural network learns to play the piano.</p>
+                        </div>
+                        <div class="experiment-card">
+                            <h3><a href="hypergraph.html" target="_blank">Hypergraph</a></h3>
+                            <span class="item-date">Jul 2026</span>
+                            <p>Organize personal projects as a hypergraph — nodes are projects, edges are shared tags.</p>
+                        </div>
+                        <div class="experiment-card">
+                            <h3><a href="saccade.html" target="_blank">Saccades</a></h3>
+                            <span class="item-date">Jun 2026</span>
+                            <p>How the brain's cortical columns actually 'see' the world.</p>
                         </div>
                         <div class="experiment-card">
                             <h3><a href="standardModel.html" target="_blank">Standard Model</a></h3>
@@ -176,64 +164,44 @@
                             <p>1000 particles of 10 types in a rotatable 3D box. Each pair of types has its own scattering rule (pass-through, elastic, or inelastic), a close-range 1/r force, a longer-range linear force, and a perpendicular "handedness" force that gives the simulation chirality. Randomize the rules to find emergent structures.</p>
                         </div>
                         <div class="experiment-card">
+                            <h3><a href="running/running.html" target="_blank">Run Tracker</a></h3>
+                            <span class="item-date">May 2026</span>
+                            <p>Run Tracker with no digital exhaust. PWA (add it to your home screen), stores nothing to nowhere, vibe-coded. I've always wanted this and didn't have time to code it. I want to go running, but I don't want to store where I'm running in the f**king cloud.</p>
+                        </div>
+                        <div class="experiment-card">
+                            <h3><a href="ising.html" target="_blank">Alignment</a></h3>
+                            <span class="item-date">Apr 2026</span>
+                            <p>Vectors try to align with neighbors, creating complex islands of agreement.</p>
+                        </div>
+                        <div class="experiment-card">
                             <h3><a href="hierarchical.html" target="_blank">Hierarchical Game of Life</a></h3>
-                            <span class="item-date">Mar 2026</span>
+                            <span class="item-date">Apr 2026</span>
                             <p>An experimental implementation of Conway's Game of Life with hierarchical structures.</p>
                         </div>
                         <div class="experiment-card">
-                            <h3><a href="hierarchicalSearch.html" target="_blank">Hierarchical Life Rule Search</a></h3>
-                            <span class="item-date">Oct 2026</span>
-                            <p>An evolutionary search for non-repeating cellular automata rules where lateral neighbors, parents, and children can each affect cells differently.</p>
-                        </div>
-                        
-                        <div class="experiment-card">
-                            <h3><a href="running/running.html" target="_blank">Run Tracker</a></h3>
+                            <h3><a href="https://app.fairshare.social/" target="_blank">FairShare Groups</a></h3>
                             <span class="item-date">Mar 2026</span>
-                            <p>Run Tracker with no digital exhaust. PWA (add it to your home screen), stores nothing to nowhere, vibe-coded. I've always wanted this and didn't have time to code it. I want to go running, but I don't want to store where I'm running in the f**king cloud.</p>
+                            <p>Create groups with their own currencies. Members vote on transaction fees and daily income, endorse new members, and send currency to each other.</p>
                         </div>
-                        
+                        <div class="experiment-card">
+                            <h3><a href="particles.html" target="_blank">GPU Particles</a></h3>
+                            <span class="item-date">Dec 2025</span>
+                            <p>Particles with flocking and other behaviors, learning GPU coding.</p>
+                        </div>
                         <div class="experiment-card">
                             <h3><a href="jitter/jitter.html" target="_blank">Jitter</a></h3>
-                            <span class="item-date">Mar 2026</span>
+                            <span class="item-date">Jul 2025</span>
                             <p>Test for minimal noticeable display jitter for a moving object, with various perceptual metrics.</p>
                         </div>
-
+                        <div class="experiment-card">
+                            <h3><a href="https://www.shadertoy.com/view/3tcGzX" target="_blank">Emergent Coherence</a></h3>
+                            <p>This Shadertoy example is a nearest-neighbor spiking network demonstrating the emergence of a "heartbeat" shortly after starting in a random initial state.</p>
+                        </div>
                         <div class="experiment-card">
                             <h3><a href="https://cimcai.github.io/ants-philip/ants.html" target="_blank">Ants</a></h3>
                             <p>Can ants use a simple rule (state machine plus pheromone grid) to move a complex shape through a set of walls?</p>
                         </div>
-                        
-                        <div class="experiment-card">
-                            <h3><a href="saccade.html" target="_blank">Saccades</a></h3>
-                            <span class="item-date">Jun 2026</span>
-                            <p>How the brain's cortical columns actually 'see' the world.</p>
-                        </div>
-
-                        <div class="experiment-card">
-                            <h3><a href="hypergraph.html" target="_blank">Hypergraph</a></h3>
-                            <span class="item-date">Jun 2026</span>
-                            <p>Organize personal projects as a hypergraph — nodes are projects, edges are shared tags.</p>
-                        </div>
-
-                        <div class="experiment-card">
-                            <h3><a href="piano.html" target="_blank">Piano</a></h3>
-                            <span class="item-date">Aug 2026</span>
-                            <p>A spiking neural network learns to play the piano.</p>
-                        </div>
-
-                        <div class="experiment-card">
-                            <h3><a href="https://app.fairshare.social/" target="_blank">FairShare Groups</a></h3>
-                            <p>Create groups with their own currencies. Members vote on transaction fees and daily income, endorse new members, and send currency to each other.</p>
-                        </div>
-
-                        <div class="experiment-card">
-                            <h3><a href="selfassembly.html" target="_blank">Self-Assembly</a></h3>
-                            <span class="item-date">Sep 2026</span>
-                            <p>Cells wander and collide, sometimes joining into organisms — and those organisms join into larger organisms, recursively, with no limit written into the rules. Each level of the emergent hierarchy gets its own boundary color, and sub-units fade back so a whole reads as a whole. Parts break away again too, so what you watch is a churning equilibrium rather than a collapse into one blob.</p>
-                        </div>
-                        
-
-                    </div>
+                </div>
                 </div>
             </section>
 
